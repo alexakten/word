@@ -1,3 +1,4 @@
+import { fetchDatamuse } from "../../lib/datamuse";
 import { pronunciationFromTags } from "../../pronunciation";
 import { isAllowedWord } from "../../lib/content-filter";
 
@@ -68,10 +69,7 @@ export async function GET(request: Request) {
   if (topic) params.set("topics", topic);
 
   try {
-    const response = await fetch(`https://api.datamuse.com/words?${params}`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(6000),
-    });
+    const response = await fetchDatamuse("words", params, 6000);
     if (!response.ok) throw new Error("Datamuse request failed");
 
     const words = (await response.json()) as DatamuseWord[];
