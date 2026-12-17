@@ -1,3 +1,4 @@
+import { fetchDatamuse } from "../../lib/datamuse";
 import { isAllowedWord } from "../../lib/content-filter";
 
 type DatamuseSuggestion = { word: string };
@@ -8,10 +9,7 @@ export async function GET(request: Request) {
 
   try {
     const params = new URLSearchParams({ s: query, max: "7" });
-    const response = await fetch(`https://api.datamuse.com/sug?${params}`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(4000),
-    });
+    const response = await fetchDatamuse("sug", params, 4000);
     if (!response.ok) throw new Error("Datamuse request failed");
 
     const results = (await response.json()) as DatamuseSuggestion[];

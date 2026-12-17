@@ -1,3 +1,4 @@
+import { fetchDatamuse } from "../../lib/datamuse";
 import { isAllowedWord } from "../../lib/content-filter";
 
 type DatamuseWord = {
@@ -76,14 +77,12 @@ export async function GET(request: Request) {
       const wordSets = await Promise.all([...prefixes].map(async (prefix) => {
         const pattern = letters ? `${prefix}${"?".repeat(Math.max(0, letters - 1))}` : `${prefix}*`;
         const params = new URLSearchParams({ sp: pattern, md: "dps", max: "1000" });
-        const response = await fetch(`https://api.datamuse.com/words?${params}`, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(6000),
-        });
-        if (!response.ok) return [];
+        const response = await fetchDatamuse("words", params, 6000);
+        if (!response.ok) return null;
         return response.json() as Promise<DatamuseWord[]>;
       }));
-      const words = wordSets.flat();
+      if (wordSets.every((set) => set === null)) throw new Error("Datamuse unavailable");
+      const words = wordSets.flatMap((set) => set ?? []);
       const results = words
         .filter((word) => {
           const letterCount = word.word.replace(/[^a-z]/gi, "").length;
@@ -111,23 +110,22 @@ export async function GET(request: Request) {
           md: "dps",
           max: "60",
         });
-        const response = await fetch(`https://api.datamuse.com/words?${params}`, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(6000),
-        });
-        if (!response.ok) return [];
+        const response = await fetchDatamuse("words", params, 6000);
+        if (!response.ok) return null;
         const words = await response.json() as DatamuseWord[];
         return words.map((word) => parseWord(word, connection.label));
       } catch {
-        return [];
+        return null;
       }
     }));
+
+    if (resultSets.every((set) => set === null)) throw new Error("Datamuse unavailable");
 
     const seen = new Set<string>();
     const results = [];
     for (let rank = 0; rank < 60 && results.length < 240; rank += 1) {
       for (const words of resultSets) {
-        const word = words[rank];
+        const word = words?.[rank];
         if (!word) continue;
         const key = word.word.toLowerCase();
         if (!/^[a-z]+$/i.test(word.word) || inputIdeas.has(key) || seen.has(key)) continue;
